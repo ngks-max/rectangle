@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>長方形對角線不是對稱軸 - 互動教學</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: #f5f7fa;
+      color: #333;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      margin: 0;
+    }
+    .card {
+      background: #ffffff;
+      padding: 24px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+      max-width: 600px;
+      width: 100%;
+    }
+    h2 {
+      margin-top: 0;
+      color: #1a202c;
+      text-align: center;
+    }
+    .canvas-container {
+      display: flex;
+      justify-content: center;
+      margin: 20px 0;
+    }
+    canvas {
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      background-color: #fafafa;
+    }
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      background: #edf2f7;
+      padding: 16px;
+      border-radius: 8px;
+    }
+    .control-group {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    label {
+      font-weight: 600;
+      font-size: 14px;
+    }
+    input[type=range] {
+      width: 60%;
+    }
+    .status-box {
+      margin-top: 16px;
+      padding: 12px;
+      border-radius: 6px;
+      text-align: center;
+      font-weight: bold;
+      font-size: 15px;
+    }
+    .status-mismatch {
+      background-color: #fed7d7;
+      color: #9b2c2c;
+    }
+    .status-match {
+      background-color: #c6f6d5;
+      color: #22543d;
+    }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <h2>長方形對角線是「對稱軸」嗎？</h2>
+  
+  <div class="canvas-container">
+    <canvas id="foldCanvas" width="480" height="320"></canvas>
+  </div>
+
+  <div class="controls">
+    <div class="control-group">
+      <label for="foldSlider">對折進度：</label>
+      <input type="range" id="foldSlider" min="0" max="100" value="0">
+    </div>
+
+    <div class="control-group">
+      <label for="shapeSlider">圖形形狀（長方形 ↔ 正方形）：</label>
+      <input type="range" id="shapeSlider" min="100" max="250" value="200">
+    </div>
+  </div>
+
+  <div id="statusBox" class="status-box status-mismatch">
+    對折後頂點突出，無法完全重合！因此「長方形對角線不是對稱軸」。
+  </div>
+</div>
+
+<script>
+  const canvas = document.getElementById('foldCanvas');
+  const ctx = canvas.getContext('2d');
+  const foldSlider = document.getElementById('foldSlider');
+  const shapeSlider = document.getElementById('shapeSlider');
+  const statusBox = document.getElementById('statusBox');
+
+  const centerX = canvas.width / 2;
+  const centerY = canvas.height / 2;
+  const height = 150; // 固定高度
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const width = parseFloat(shapeSlider.value);
+    const progress = parseFloat(foldSlider.value) / 100; // 0 到 1
+
+    // 原始長方形頂點 (以中心為原點)
+    // A: 左上, B: 右上, C: 右下, D: 左下
+    const A = { x: -width/2, y: -height/2 };
+    const B = { x: width/2,  y: -height/2 };
+    const C = { x: width/2,  y: height/2 };
+    const D = { x: -width/2, y: height/2 };
+
+    // 沿著對角線 A-C 對折
+    // 對角線向量 v = C - A
+    const vx = C.x - A.x;
+    const vy = C.y - A.y;
+    const angle = Math.atan2(vy, vx);
+
+    // 計算 B 點相對於對角線鏡射後的目標點 B_mirror
+    // 透過鏡射公式計算
+    const lenSq = vx * vx + vy * vy;
+    const dot = (B.x - A.x) * vx + (B.y - A.y) * vy;
+    const projX = A.x + (dot * vx) / lenSq;
+    const projY = A.y + (dot * vy) / lenSq;
+    
+    const B_mirror = {
+      x: 2 * projX - B.x,
+      y: 2 * projY - B.y
+    };
+
+    // 內插計算當前對折時 B 點的位置 (模擬翻折動畫)
+    const currentB = {
+      x: B.x + (B_mirror.x - B.x) * progress,
+      y: B.y + (B_mirror.y - B.y) * progress
+    };
+
+    ctx.save();
+    ctx.translate(centerX, centerY);
+
+    // 1. 畫固定不動的下半部分三角形 (A-D-C)
+    ctx.beginPath();
+    ctx.moveTo(A.x, A.y);
+    ctx.lineTo(D.x, D.y);
+    ctx.lineTo(C.x, C.y);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(66, 153, 225, 0.3)';
+    ctx.fill();
+    ctx.strokeStyle = '#3182ce';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 2. 畫正在對折的上半部分三角形 (A-currentB-C)
+    ctx.beginPath();
+    ctx.moveTo(A.x, A.y);
+    ctx.lineTo(currentB.x, currentB.y);
+    ctx.lineTo(C.x, C.y);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(246, 173, 85, 0.4)';
+    ctx.fill();
+    ctx.strokeStyle = '#dd6b20';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 3. 畫對角線 (虛線)
+    ctx.beginPath();
+    ctx.setLineDash([6, 6]);
+    ctx.moveTo(A.x, A.y);
+    ctx.lineTo(C.x, C.y);
+    ctx.strokeStyle = '#e53e3e';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 4. 標示頂點
+    drawPoint(A.x, A.y, 'A');
+    drawPoint(C.x, C.y, 'C');
+    drawPoint(D.x, D.y, 'D');
+    drawPoint(currentB.x, currentB.y, progress === 1 ? "B'" : "B");
+
+    ctx.restore();
+
+    // 更新狀態文字
+    const isSquare = Math.abs(width - height) < 2;
+    if (progress === 1) {
+      if (isSquare) {
+        statusBox.className = "status-box status-match";
+        statusBox.innerText = "長寬相等（正方形）：對折後完全重合！對角線是正方形的對稱軸。";
+      } else {
+        statusBox.className = "status-box status-mismatch";
+        statusBox.innerText = "長寬不等（長方形）：對折後頂點 B' 突出！兩邊無法完全重合，故對角線不是對稱軸。";
+      }
+    } else {
+      statusBox.className = "status-box status-mismatch";
+      statusBox.innerText = "請拖動「對折進度」拉桿至 100%，觀察對折後的重合情況。";
+    }
+  }
+
+  function drawPoint(x, y, label) {
+    ctx.beginPath();
+    ctx.arc(x, y, 4, 0, Math.PI * 2);
+    ctx.fillStyle = '#2d3748';
+    ctx.fill();
+    ctx.font = '12px sans-serif';
+    ctx.fillText(label, x + 8, y + 4);
+  }
+
+  foldSlider.addEventListener('input', draw);
+  shapeSlider.addEventListener('input', draw);
+
+  // 初次繪製
+  draw();
+</script>
+
+</body>
+</html>
